@@ -1,5 +1,17 @@
 # quant-risk-monitor
 
+## 先选要回答的问题
+
+在仓库根目录按 [Existing analytics and CLI](#existing-analytics-and-cli) 安装锁定环境。
+
+- **昨天的持仓触发了哪些规则？** 运行 `quant-risk check --config configs/default.yaml --out state/alerts.json`。
+  配置读取随仓净值和持仓样例，写入告警文件。退出码 1 表示出现严重告警，2 表示输入不可用。
+- **目标仓位是否超限？** 调用 `check_decision_portfolio`，输入目标组合与 `DecisionPortfolioLimits`。
+- **哪些风险暴露值得复核？** 按[因子风险说明](docs/ADVANCED_FACTOR_RISK.md)准备行业分类、描述子和收益。
+  用 `effective_at` 标出生效时间，`available_at` 标出当时可见时间。默认检查不会自动执行模型校准。
+
+**Studio** 的 A 股四类因子模板通过 A 股仓接入。查看该次方案是否启用了目标检查或因子风险，别把其他策略的仓位限制一律归到本仓。
+
 `DecisionPortfolioLimits.from_mapping` rejects unknown field names. A misspelled limit now
 fails input validation instead of silently reverting to the default threshold.
 
