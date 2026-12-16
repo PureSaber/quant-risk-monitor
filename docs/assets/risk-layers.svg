@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 504 276" width="504pt" height="276pt" role="img" aria-labelledby="title description" font-family="Arimo, Arial, 'Source Han Sans CN', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" fill="#12263d">
+<title id="title">四层风控架构</title>
+<desc id="description">L1 通用风险模型和 L2 市场规则共同支持 L3 策略风控。策略上报持仓和目标，L4 全局风控约束全部策略。跨策略风险预算分配仍在规划中。</desc>
+<defs><marker id="arrow" markerWidth="5" markerHeight="5" refX="4.7" refY="2.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L5 2.5 0 5Z" fill="#425b73"/></marker></defs>
+<rect width="504" height="276" fill="white"/>
+<g id="c:global" data-kind="container">
+<rect x="5" y="5" width="494" height="72" rx="6" fill="#edf4ff" stroke="#aec8ef" stroke-width="0.65"/>
+<text x="16" y="22" font-size="11" fill="#254e9b" text-anchor="start" font-weight="bold">L4  全局风控</text>
+<text x="488" y="21.5" font-size="8.5" fill="#254e9b" text-anchor="end">全账户统一检查</text>
+</g>
+<g id="n:overlap" data-kind="node">
+<rect x="13.0" y="30" width="155.33333333333334" height="39" rx="3.5" fill="white" stroke="#aec8ef" stroke-width="0.65"/>
+<g transform="translate(30.0 38.5) scale(.92)" fill="none" stroke="#254e9b" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="7.4" fill="#edf4ff"/><circle cx="15" cy="12" r="7.4"/><path d="M12 5.3Q20.8 12 12 18.7Q3.2 12 12 5.3Z" fill="#254e9b" stroke="none"/></g>
+<text x="62.0" y="45.8" font-size="9.5" fill="#132c44" text-anchor="start" font-weight="bold">持仓穿透</text>
+<text x="62.0" y="59" font-size="8.5" fill="#3b526a" text-anchor="start">识别共同持股</text>
+</g>
+<g id="n:limits" data-kind="node">
+<rect x="174.33333333333334" y="30" width="155.33333333333334" height="39" rx="3.5" fill="white" stroke="#aec8ef" stroke-width="0.65"/>
+<g transform="translate(191.33333333333334 38.5) scale(.92)" fill="none" stroke="#254e9b" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1.5 21 5v6q0 7-9 11-9-4-9-11V5Z" fill="#edf4ff"/><path d="m7.7 11.5 3 3 5.8-6.2" stroke-width="1.45"/></g>
+<text x="223.33333333333334" y="45.8" font-size="9.5" fill="#132c44" text-anchor="start" font-weight="bold">账户限额</text>
+<text x="223.33333333333334" y="59" font-size="8.5" fill="#3b526a" text-anchor="start">总杠杆与保证金</text>
+</g>
+<g id="n:budget" data-kind="node">
+<rect x="335.6666666666667" y="30" width="155.33333333333334" height="39" rx="3.5" fill="white" stroke="#254e9b" stroke-width="0.65" stroke-dasharray="3 2"/>
+<g transform="translate(352.6666666666667 38.5) scale(.92)" fill="none" stroke="#254e9b" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3a9.3 9.3 0 1 0 11 11H10Z" fill="#edf4ff"/><path d="M13 1.5a10 10 0 0 1 9.5 9.5H13Z" fill="#254e9b"/><path d="M10 14 4.5 19.5"/></g>
+<text x="384.6666666666667" y="45.8" font-size="9.5" fill="#132c44" text-anchor="start" font-weight="bold">风险预算 · 规划</text>
+<text x="384.6666666666667" y="59" font-size="8.5" fill="#3b526a" text-anchor="start">跨策略分配额度</text>
+</g>
+<g id="c:strategy" data-kind="container">
+<rect x="5" y="102" width="494" height="72" rx="6" fill="#f3efff" stroke="#c7b9e9" stroke-width="0.65"/>
+<text x="16" y="119" font-size="11" fill="#6441a4" text-anchor="start" font-weight="bold">L3  策略风控</text>
+<text x="488" y="118.5" font-size="8.5" fill="#6441a4" text-anchor="end">A 股多因子示例</text>
+</g>
+<g id="n:index" data-kind="node">
+<rect x="13.0" y="127" width="155.33333333333334" height="39" rx="3.5" fill="white" stroke="#c7b9e9" stroke-width="0.65"/>
+<g transform="translate(30.0 135.5) scale(.92)" fill="none" stroke="#6441a4" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3v18h20"/><path d="m4 15 5-6 5 3 7-9" stroke-width="1.45"/><path d="m4 19 5-5 5 2 7-8" stroke-dasharray="2 2"/></g>
+<text x="62.0" y="142.8" font-size="9.5" fill="#132c44" text-anchor="start" font-weight="bold">指数增强</text>
+<text x="62.0" y="156" font-size="8.5" fill="#3b526a" text-anchor="start">限制跟踪误差</text>
+</g>
+<g id="n:size" data-kind="node">
+<rect x="174.33333333333334" y="127" width="155.33333333333334" height="39" rx="3.5" fill="white" stroke="#c7b9e9" stroke-width="0.65"/>
+<g transform="translate(191.33333333333334 135.5) scale(.92)" fill="none" stroke="#6441a4" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="9" r="6.7" fill="#f3efff"/><circle cx="18" cy="15" r="4.6"/><circle cx="8" cy="19.4" r="2.4" fill="#6441a4"/></g>
+<text x="223.33333333333334" y="142.8" font-size="9.5" fill="#132c44" text-anchor="start" font-weight="bold">小市值选股</text>
+<text x="223.33333333333334" y="156" font-size="8.5" fill="#3b526a" text-anchor="start">保留小盘偏好</text>
+</g>
+<g id="n:sector" data-kind="node">
+<rect x="335.6666666666667" y="127" width="155.33333333333334" height="39" rx="3.5" fill="white" stroke="#c7b9e9" stroke-width="0.65"/>
+<g transform="translate(352.6666666666667 135.5) scale(.92)" fill="none" stroke="#6441a4" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m10 10v6h-6M2 8l2 2 2-2m16 8-2-2-2 2"/><rect x="13" y="2" width="9" height="9" rx="2" fill="#f3efff"/><rect x="2" y="13" width="9" height="9" rx="2" fill="#f3efff"/></g>
+<text x="384.6666666666667" y="142.8" font-size="9.5" fill="#132c44" text-anchor="start" font-weight="bold">行业轮动</text>
+<text x="384.6666666666667" y="156" font-size="8.5" fill="#3b526a" text-anchor="start">允许行业偏离</text>
+</g>
+<g id="c:models" data-kind="container">
+<rect x="5" y="199" width="242" height="72" rx="6" fill="#e5f7f3" stroke="#97d7ca" stroke-width="0.65"/>
+<text x="16" y="216" font-size="11" fill="#006b62" text-anchor="start" font-weight="bold">L1  通用风险模型</text>
+<text x="236" y="215.5" font-size="8.5" fill="#006b62" text-anchor="end">共享计量</text>
+</g>
+<g id="n:factor" data-kind="node">
+<rect x="13.0" y="224" width="110.0" height="39" rx="3.5" fill="white" stroke="#97d7ca" stroke-width="0.65"/>
+<g transform="translate(21.0 232.5) scale(.92)" fill="none" stroke="#006b62" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2h20v20H2Z" fill="#e5f7f3"/><path d="M2 2h6.67v6.67H2Zm6.67 6.67h6.66v6.66H8.67Zm6.66 6.66H22V22h-6.67Z" fill="#006b62"/><path d="M8.67 2v20M15.33 2v20M2 8.67h20M2 15.33h20" stroke-width=".7"/></g>
+<text x="49.0" y="239.8" font-size="9.5" fill="#132c44" text-anchor="start" font-weight="bold">因子模型</text>
+<text x="49.0" y="253" font-size="8.5" fill="#3b526a" text-anchor="start">分解风险贡献</text>
+</g>
+<g id="n:stress" data-kind="node">
+<rect x="129.0" y="224" width="110.0" height="39" rx="3.5" fill="white" stroke="#97d7ca" stroke-width="0.65"/>
+<g transform="translate(137.0 232.5) scale(.92)" fill="none" stroke="#006b62" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18a10.45 10.45 0 1 1 20 0Z" fill="#e5f7f3"/><path d="m12 14 6-6M4 12h2m6-8v2m-6 1 1.5 1.5M18 12h2"/><circle cx="12" cy="14" r="1.6" fill="#006b62"/></g>
+<text x="165.0" y="239.8" font-size="9.5" fill="#132c44" text-anchor="start" font-weight="bold">压力测试</text>
+<text x="165.0" y="253" font-size="8.5" fill="#3b526a" text-anchor="start">估计情景损失</text>
+</g>
+<g id="c:markets" data-kind="container">
+<rect x="257" y="199" width="242" height="72" rx="6" fill="#fff5e4" stroke="#edc992" stroke-width="0.65"/>
+<text x="268" y="216" font-size="11" fill="#90490a" text-anchor="start" font-weight="bold">L2  市场规则</text>
+<text x="488" y="215.5" font-size="8.5" fill="#90490a" text-anchor="end">按市场维护</text>
+</g>
+<g id="n:shares" data-kind="node">
+<rect x="265.0" y="224" width="110.0" height="39" rx="3.5" fill="white" stroke="#edc992" stroke-width="0.65"/>
+<g transform="translate(273.0 232.5) scale(.92)" fill="none" stroke="#90490a" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h20M2 21h20" stroke-dasharray="2 2"/><path d="M7 5v13m10-11v12"/><path d="M4 7h6v7H4Z" fill="#fff5e4"/><path d="M14 10h6v6h-6Z" fill="#90490a"/></g>
+<text x="301.0" y="239.8" font-size="9.5" fill="#132c44" text-anchor="start" font-weight="bold">A 股交易</text>
+<text x="301.0" y="253" font-size="8.5" fill="#3b526a" text-anchor="start">停牌与涨跌停</text>
+</g>
+<g id="n:futures" data-kind="node">
+<rect x="381.0" y="224" width="110.0" height="39" rx="3.5" fill="white" stroke="#edc992" stroke-width="0.65"/>
+<g transform="translate(389.0 232.5) scale(.92)" fill="none" stroke="#90490a" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="17" rx="3" fill="#fff5e4"/><path d="M7 2v5m10-5v5M2 9h20m-15 6h10m-3-3 3 3-3 3"/></g>
+<text x="417.0" y="239.8" font-size="9.5" fill="#132c44" text-anchor="start" font-weight="bold">期货合约</text>
+<text x="417.0" y="253" font-size="8.5" fill="#3b526a" text-anchor="start">到期与换月</text>
+</g>
+<g id="e:positions" data-kind="edge" data-from="strategy" data-to="global"><path d="M90 102V77" fill="none" stroke="#425b73" stroke-width="1.35" marker-end="url(#arrow)"/>
+<text x="97" y="92.5" font-size="8.5" fill="#344f6c" text-anchor="start">上报持仓与目标</text>
+</g>
+<g id="e:cap" data-kind="edge" data-from="global" data-to="strategy"><path d="M348 77V102" fill="none" stroke="#425b73" stroke-width="1.35" marker-end="url(#arrow)"/>
+<text x="355" y="92.5" font-size="8.5" fill="#344f6c" text-anchor="start">约束所有策略</text>
+</g>
+<g id="e:risk" data-kind="edge" data-from="models" data-to="strategy"><path d="M90 199V174" fill="none" stroke="#425b73" stroke-width="1.35" marker-end="url(#arrow)"/>
+<text x="97" y="189.5" font-size="8.5" fill="#344f6c" text-anchor="start">提供风险估计</text>
+</g>
+<g id="e:market" data-kind="edge" data-from="markets" data-to="strategy"><path d="M348 199V174" fill="none" stroke="#425b73" stroke-width="1.35" marker-end="url(#arrow)"/>
+<text x="355" y="189.5" font-size="8.5" fill="#344f6c" text-anchor="start">限定可交易范围</text>
+</g>
+</svg>
