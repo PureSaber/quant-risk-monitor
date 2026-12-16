@@ -45,6 +45,7 @@ from quant_risk_monitor.factor_model import (
 )
 from quant_risk_monitor.layered import check_layered_portfolio
 from quant_risk_monitor.lookthrough import evaluate_portfolio_overlap
+from quant_risk_monitor.paper_monitor import monitor_paper_account
 from quant_risk_monitor.risk_validation import (
     RiskForecastRequest,
     evaluate_risk_forecasts,
@@ -94,6 +95,7 @@ __all__ = [
     "forecast_factor_risk",
     "historical_var_cvar",
     "liquidity_days_to_exit",
+    "monitor_paper_account",
     "paired_market_descriptors",
     "parametric_var_cvar",
     "public_equity_style_config",

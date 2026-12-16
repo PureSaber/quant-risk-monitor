@@ -9,6 +9,7 @@ from math import isclose
 
 import pandas as pd
 
+from quant_risk_monitor.allocation import FundExposure, allocate_budget
 from quant_risk_monitor.analytics import factor_exposures, stress_test
 from quant_risk_monitor.decision import (
     DecisionPortfolioLimits,
@@ -27,6 +28,8 @@ class _Account:
     scenarios: dict
     max_stress_loss: float
     budget_shares: dict
+    dynamic_budget: dict | None = None
+    lookthrough: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -92,7 +95,7 @@ def _measure(weights, scenarios, exposures):
     return returns, factors
 
 
-def _review(weights, current, limits, classifications, cost, alerts, strategy=None):
+def _review(weights, current, limits, classifications, cost, alerts, strategy=None, *, funds):
     rules = DecisionPortfolioLimits.from_mapping(limits)
     if rules.max_gross_weight is None:
         rules = replace(rules, max_gross_weight=1)
@@ -101,13 +104,28 @@ def _review(weights, current, limits, classifications, cost, alerts, strategy=No
         current_weights=current,
         classifications=classifications,
         estimated_cost_rate=cost,
-        limits=rules,
+        limits=replace(rules, max_single_weight=None, max_industry_weight=None) if funds else rules,
     )
+    risk_weights = weights
+    if funds:
+        risk_weights = funds.expand(weights)
+        # Count and trade the wrapper, but measure concentration in the underlying names.
+        exposure = check_decision_portfolio(
+            target_weights=risk_weights,
+            classifications=classifications,
+            limits=DecisionPortfolioLimits(
+                max_single_weight=rules.max_single_weight,
+                max_industry_weight=rules.max_industry_weight,
+            ),
+        )
+        result.metrics["industry_weights"] = exposure.metrics["industry_weights"]
+        result.metrics["underlying_weights"] = {k: float(v) for k, v in risk_weights.items()}
+        result.alerts.extend(exposure.alerts)
     scope = {"layer": "L3", "strategy": strategy} if strategy else {"layer": "L4"}
     for alert in result.alerts:
         alert.details.update(scope)
         alerts.append(alert)
-    return result.metrics
+    return result.metrics, risk_weights
 
 
 def _check_factors(name, bounds, factors, alerts):
@@ -168,6 +186,14 @@ def check_layered_portfolio(*, policy: dict, snapshot: dict) -> CheckResult:
         raise TypeError("strategies and trading must be mappings")
     nav = _shares(account.nav_weights, strategies, "nav_weights")
     shares = _shares(account.budget_shares, strategies, "budget_shares")
+    allocation = {"method": "fixed"}
+    if account.dynamic_budget is not None:
+        shares, allocation = allocate_budget(
+            shares, snapshot["nav_history"], as_of, **account.dynamic_budget
+        )
+    funds = None
+    if account.lookthrough is not None:
+        funds = FundExposure(snapshot["disclosures"], as_of, **account.lookthrough)
     cap = _decimal(account.max_stress_loss, "max_stress_loss")
     if not 0 <= cap <= 1 or min(nav.values()) <= 0:
         raise ValueError("require positive NAV allocations and a stress limit in [0, 1]")
@@ -189,7 +215,7 @@ def check_layered_portfolio(*, policy: dict, snapshot: dict) -> CheckResult:
         current = _weights(strategy.current_weights, "current_weights")
         target = _weights(strategy.target_weights, "target_weights")
         projected = _project(current, target, snapshot["trading"], name, alerts)
-        metrics = _review(
+        metrics, risk_weights = _review(
             projected,
             current,
             strategy.limits,
@@ -197,11 +223,14 @@ def check_layered_portfolio(*, policy: dict, snapshot: dict) -> CheckResult:
             strategy.estimated_cost_rate,
             alerts,
             name,
+            funds=funds,
         )
-        returns, factors = _measure(projected, scenarios, exposures)
+        returns, factors = _measure(risk_weights, scenarios, exposures)
         relative = strategy.benchmark_weights is not None
         if relative:
             benchmark = _weights(strategy.benchmark_weights, "benchmark_weights")
+            if funds:
+                benchmark = funds.expand(benchmark)
             base = factor_exposures(pd.Series(benchmark, dtype=float), exposures)
             factors = {k: v - float(base[k]) for k, v in factors.items()}
         _check_factors(name, strategy.factor_bounds, factors, alerts)
@@ -225,17 +254,25 @@ def check_layered_portfolio(*, policy: dict, snapshot: dict) -> CheckResult:
             "factor_basis": "active" if relative else "absolute",
             "factor_exposures": factors,
             "stress_budget": budget,
+            "budget_share": float(shares[name]),
             "account_scenario_contribution": pnl,
         }
 
     cost = sum(costs) if len(costs) == len(strategies) else None
-    combined = _review(
-        projected_total, current_total, account.limits, classifications, cost, alerts
+    combined, underlying = _review(
+        projected_total,
+        current_total,
+        account.limits,
+        classifications,
+        cost,
+        alerts,
+        funds=funds,
     )
-    returns, factors = _measure(projected_total, scenarios, exposures)
+    returns, factors = _measure(underlying, scenarios, exposures)
     _check_budget(returns, float(cap), alerts)
     result.metrics = {
         "as_of": as_of.isoformat(),
+        "allocation": allocation,
         "strategies": reports,
         "account": {
             **combined,
@@ -245,4 +282,8 @@ def check_layered_portfolio(*, policy: dict, snapshot: dict) -> CheckResult:
             "stress_limit": float(cap),
         },
     }
+    if funds:
+        result.metrics["fund_constituents"] = {
+            fund: {k: float(v) for k, v in unit.items()} for fund, unit in funds.units.items()
+        }
     return result

@@ -7,10 +7,10 @@
 **模型共享，市场规则按市场维护，策略自己选择风险暴露，账户统一执行硬限额。**
 例如，指数增强关注相对基准的跟踪误差，小市值选股则可能有意保留小盘偏好。两者可以共用同一套风险模型。
 
-<img src="docs/assets/risk-layers.svg" width="100%" alt="L1 通用风险模型与 L2 市场规则共同支持 L3 策略风控。L4 检查合并风险，按固定份额分配情景损失预算。">
+<img src="docs/assets/risk-layers.svg" width="100%" alt="L1 通用风险模型与 L2 市场规则共同支持 L3 策略风控。L4 穿透 ETF、分配情景损失预算并复核模拟账户。">
 
 图中展示各层的职责。**L1** 提供计量工具，**L2** 由市场数据和执行模块提供规则，**L3** 的配置跟随策略仓库。
-**L4** 合并各策略的直接持仓，在账户净值口径下检查集中度和情景损失预算。
+**L4** 合并直接持仓和 ETF 底层敞口，支持固定预算、按波动率动态分配预算和模拟账户持续监控。
 
 [四层分工与建设路线](docs/RISK_ARCHITECTURE.md) · [A 股组合检查示例](docs/RISK_ARCHITECTURE.md#两只股票为何触发行业上限) · [查看原图](docs/assets/risk-layers.svg)
 
@@ -25,6 +25,18 @@ quant-risk check-layered --policy configs/layered_account.json --input examples/
 **预期退出码为 1**。两个策略各占一半资金，分别持有 8% 和 6% 的股票 A。各自都满足 10% 的单股上限，
 合并后却达到 7%，超过账户的 5% 上限。报告给出各策略的贡献、受交易限制后的权重和触发层级。
 [输入、预算计算和通过案例](docs/RISK_ARCHITECTURE.md#多策略联合检查)
+
+### 复核模拟账户
+
+在新目录生成两个合成账户，读取净值和实际持仓。以下命令复现 ETF 与直接持股叠加导致的集中度告警，预期退出码为 1。
+
+```sh
+python examples/paper_risk_demo.py state/paper-demo
+quant-risk monitor-paper --policy state/paper-demo/policy.json --input state/paper-demo/snapshot.json --out state/paper-risk.json
+```
+
+在第二条命令末尾加 `--follow 10` 可每 10 秒重查一次，按 Ctrl+C 结束。只读监控输出暂停或继续信号，由调用方决定如何执行。
+[动态预算、ETF 披露和模拟账户接入](docs/CONTINUOUS_RISK.md)
 
 ## 先选要回答的问题
 

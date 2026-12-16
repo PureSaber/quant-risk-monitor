@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import time
 from pathlib import Path
 
 import numpy as np
@@ -328,6 +329,24 @@ def _read_layered_input(path: str) -> tuple[dict, str]:
     return json.loads(raw, object_pairs_hook=unique), hashlib.sha256(raw).hexdigest()
 
 
+def _review_once(args):
+    if args.command == "check":
+        return run_check(Path(args.config))
+
+    from quant_risk_monitor import check_layered_portfolio, monitor_paper_account
+
+    policy, policy_hash = _read_layered_input(args.policy)
+    snapshot, snapshot_hash = _read_layered_input(args.input)
+    if args.command == "monitor-paper":
+        result = monitor_paper_account(
+            policy=policy, snapshot=snapshot, root=Path(args.policy).parent
+        )
+    else:
+        result = check_layered_portfolio(policy=policy, snapshot=snapshot)
+    result.metrics["input_sha256"] = {"policy": policy_hash, "snapshot": snapshot_hash}
+    return result
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Check portfolio risk rules")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -356,6 +375,11 @@ def main(argv: list[str] | None = None) -> None:
     layered.add_argument("--policy", required=True, help="Account policy JSON")
     layered.add_argument("--input", required=True, help="Market and strategy snapshot JSON")
     layered.add_argument("--out", required=True)
+    monitor = sub.add_parser("monitor-paper", help="Check synchronized paper account projections")
+    monitor.add_argument("--policy", required=True)
+    monitor.add_argument("--input", required=True)
+    monitor.add_argument("--out", required=True)
+    monitor.add_argument("--follow", type=int, metavar="SECONDS", help="Poll until interrupted")
     calibration = sub.add_parser("validate-forecasts", help="Evaluate causal factor-risk forecasts")
     calibration.add_argument("--input", required=True)
     calibration.add_argument("--out", required=True)
@@ -444,7 +468,7 @@ def main(argv: list[str] | None = None) -> None:
         )
         return
 
-    if args.command not in {"check", "check-layered"}:
+    if args.command not in {"check", "check-layered", "monitor-paper"}:
         from quant_risk_monitor.risk_validation import (
             readable_risk_forecast_summary,
             run_risk_validation,
@@ -471,40 +495,50 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(summary, allow_nan=False))
         return
 
-    invalid_input = False
-    try:
-        if args.command == "check-layered":
-            from quant_risk_monitor.layered import check_layered_portfolio
-
-            policy, policy_hash = _read_layered_input(args.policy)
-            snapshot, snapshot_hash = _read_layered_input(args.input)
-            result = check_layered_portfolio(policy=policy, snapshot=snapshot)
-            result.metrics["input_sha256"] = {"policy": policy_hash, "snapshot": snapshot_hash}
-        else:
-            result = run_check(Path(args.config))
-        serialized = json.dumps(result.to_dict(), indent=2, allow_nan=False)
-    except (ValueError, TypeError, KeyError, OSError, ValidationError) as exc:
-        invalid_input = True
-        result = CheckResult(
-            alerts=[
-                Alert(
-                    rule_id="input_data_invalid",
-                    severity=Severity.CRITICAL,
-                    message=f"Risk is not evaluable: {exc}",
-                    details={"error_type": type(exc).__name__},
-                )
-            ],
-            metrics={"evaluation_status": "unavailable"},
-        )
-        serialized = json.dumps(result.to_dict(), indent=2, allow_nan=False)
+    interval = getattr(args, "follow", None)
+    if interval is not None and interval < 1:
+        parser.error("--follow requires a positive number of seconds")
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(serialized, encoding="utf-8")
-    print(f"wrote {out_path} alerts={len(result.alerts)} critical={result.has_critical}")
-    if invalid_input:
-        raise SystemExit(2)
-    if result.has_critical:
-        raise SystemExit(1)
+    previous = None
+    while True:
+        try:
+            result = _review_once(args)
+            serialized = json.dumps(result.to_dict(), indent=2, allow_nan=False)
+            code = int(result.has_critical)
+        except (ValueError, TypeError, KeyError, OSError, ValidationError) as exc:
+            code = 2
+            result = CheckResult(
+                alerts=[
+                    Alert(
+                        "input_data_invalid",
+                        Severity.CRITICAL,
+                        f"Risk is not evaluable: {exc}",
+                        {"error_type": type(exc).__name__},
+                    )
+                ],
+                metrics={"evaluation_status": "unavailable"},
+            )
+            if args.command == "monitor-paper":
+                result.metrics["paper"] = {"action": "pause"}
+            serialized = json.dumps(result.to_dict(), indent=2, allow_nan=False)
+        if previous != serialized:
+            if args.command == "monitor-paper":
+                temp = out_path.with_name(out_path.name + ".tmp")
+                temp.write_text(serialized, encoding="utf-8")
+                temp.replace(out_path)
+            else:
+                out_path.write_text(serialized, encoding="utf-8")
+            print(
+                f"wrote {out_path} alerts={len(result.alerts)} critical={result.has_critical}",
+                flush=True,
+            )
+            previous = serialized
+        if not interval:
+            if code:
+                raise SystemExit(code)
+            return
+        time.sleep(interval)
 
 
 if __name__ == "__main__":
