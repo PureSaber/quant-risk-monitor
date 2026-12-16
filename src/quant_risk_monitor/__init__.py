@@ -43,6 +43,7 @@ from quant_risk_monitor.factor_model import (
     RiskDecomposition,
     fit_barra_style_risk_model,
 )
+from quant_risk_monitor.layered import check_layered_portfolio
 from quant_risk_monitor.lookthrough import evaluate_portfolio_overlap
 from quant_risk_monitor.risk_validation import (
     RiskForecastRequest,
@@ -83,6 +84,7 @@ __all__ = [
     "annual_growth_descriptors",
     "build_exposure_snapshot",
     "check_decision_portfolio",
+    "check_layered_portfolio",
     "evaluate_portfolio_overlap",
     "evaluate_risk_forecasts",
     "factor_exposure_coverage",

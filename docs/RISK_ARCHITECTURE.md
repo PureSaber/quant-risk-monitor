@@ -4,7 +4,7 @@
 
 ![共享风险计量和市场规则支持策略配置，全局风控检查合并后的风险](assets/risk-layers.svg)
 
-图中箭头表示谁提供信息、谁施加限制。各层可以分别调用。图中的策略是设计示例，跨策略预算分配是规划项。当前实现用于研究、回测与模拟交易。
+图中箭头表示谁提供信息、谁施加限制。各层可以分别调用。图中的策略是设计示例，联合检查已支持固定份额的情景损失预算。当前实现用于研究、回测与模拟交易。
 
 ## 一条规则应该写在哪里
 
@@ -55,6 +55,47 @@ print(result.metrics["industry_weights"])  # {'银行': 0.15}
 
 这个手算例假设同币种、无杠杆、无其他敞口。实际检查应以账本当前持仓和拟成交变化为准。若还通过 ETF 间接持有该股，先核对穿透覆盖率。报告标记为 `unavailable` 时，未知持仓不能按零处理。穿透报告不会自动进入逐单检查。
 
+## 多策略联合检查
+
+[`check_layered_portfolio`](../src/quant_risk_monitor/layered.py) 检查同一时点、同一计价货币下多套多头策略的完整目标组合。
+账户侧提供[独立规则](../configs/layered_account.json)，研究侧汇总[市场与策略快照](../examples/layered_snapshot.json)。
+每套策略在快照中只出现一次，未投资部分视为现金。所有数值均为合成测试数据。
+
+```python
+import json
+from pathlib import Path
+from quant_risk_monitor import check_layered_portfolio
+
+policy = json.loads(Path("configs/layered_account.json").read_text(encoding="utf-8"))
+snapshot = json.loads(Path("examples/layered_snapshot.json").read_text(encoding="utf-8"))
+report = check_layered_portfolio(policy=policy, snapshot=snapshot)
+assert report.alerts[0].details == {"layer": "L4", "symbol": "A", "actual": 0.07, "limit": 0.05}
+
+# 只修改指数增强的目标，账户限额保持原值。
+snapshot["strategies"]["index"]["target_weights"]["A"] = 0.04
+revised = check_layered_portfolio(policy=policy, snapshot=snapshot)
+assert revised.metrics["account"]["projected_weights"]["A"] == 0.05
+assert not revised.has_critical
+```
+
+### 从快照读到报告
+
+1. **计量**。快照的 `effective_at` 和 `available_at` 都不能晚于 `as_of`，时间须带时区。调用方负责逐条对齐行情、分类和因子数据，再提供统一快照。共享的 `exposures` 按证券列出因子值，账户的 `scenarios` 按情景列出证券收益率。每套策略和合并账户使用同一组冲击。
+2. **交易方向**。对发生变化的证券，`trading` 必须给出 `both`、`buy`、`sell` 或 `halted`，依次表示双向、仅买、仅卖或暂停。若某方向不可交易，报告记录 `market.blocked`，在该证券上保留原权重。其他调仓按目标投影，现金不足也会触发检查。投影只用于解释风险，不代表实际成交。
+3. **策略限制**。`current_weights` 和 `target_weights` 以策略净值为分母，缺席的目标证券表示清仓。每份 `limits` 独立调用原有组合检查。`factor_bounds` 的上下限包含端点，传入 `benchmark_weights` 时检查相对基准的因子暴露，否则检查绝对暴露。可用空对象关闭因子限制。示例中指数增强约束相对规模暴露，小市值策略保留负向规模暴露。
+4. **账户限制**。`nav_weights` 决定资金占比，`budget_shares` 决定损失预算占比。两组都要完整覆盖策略且各自合计为 1。先将各证券权重乘以资金占比，再按证券合并。账户换手按合并前后权重之差的绝对值求和，策略间的反向调仓可以抵消。若启用账户成本限制，每套策略都要提供 `estimated_cost_rate`，按资金占比合计。
+
+### 预算如何计算
+
+示例把账户的单情景损失上限设为净值的 4%。按 40% 和 60% 分配后，指数增强与小市值的预算分别为**账户净值的 1.6% 和 2.4%**。
+在 `selloff` 中，两个策略分别贡献 −1.2% 和 −1.8%，合并损失 3%。这组预算都通过，触发告警的是单股集中度。
+
+每个情景单独核算。策略损失超出固定额度触发 `account.strategy_budget`，即使其他策略在同一情景盈利也保留告警。账户净损失超限触发 `account.stress_loss`。这些额度不会自动调整仓位，也不会随市场动态重分配。
+
+CLI 在 `metrics.input_sha256` 记录两份输入的文件摘要。退出码 0 表示通过，1 表示出现严重告警，2 表示输入不可评估。查看 `alerts[].details.layer` 和 `strategy` 定位问题，查看 `metrics.strategies` 下的 `account_weights` 与 `account_scenario_contribution` 核对贡献。
+
+**使用边界**。联合检查只处理直接持仓。它不自动穿透 ETF、不模拟排队或部分成交、不替代 QExec 的逐单检查。跟踪误差仍由对应的模型流程计算。实际接入时，账户方应独立提供策略资金占比和限额，执行端按最新账本复核。
+
 ## 建设顺序与验收
 
 以下是后续工作，保留现有入口与默认参数。优先复用本仓库和策略仓库，暂不新增服务。
@@ -64,7 +105,7 @@ print(result.metrics["industry_weights"])  # {'银行': 0.15}
 | 1 · 固定计量口径 | L1 为每次研究记录数据可得时间、风险期限、模型版本及校准样本 | 冻结输入能重算风险贡献。用独立留出期比较预测误差和覆盖率，未达预设标准时保留原模型。 |
 | 2 · 对齐市场与策略 | L2 与 L3 共用规则版本，先在 A 股跑通指数增强和小市值两份配置 | 同一停牌样本在研究与执行回放中都不能假设卖出成功。更换策略配置只改变预期约束，结果能追溯到配置版本。 |
 | 3 · 验证约束的代价 | 固定信号、样本、交易成本和调仓日，依次单独加入行业、市值、流动性约束，再比较联合约束 | 每组报告样本外超额收益、跟踪误差、回撤、换手和未成交比例，区分约束影响与交易成本。 |
-| 4 · 验证合并风险 | 在 L4 先只读汇总持仓、ETF 穿透与压力损失，再接入模拟账户的预算分配与拦截 | 重放上面的 7% 对 5% 案例，记录触发规则和策略贡献。覆盖缺失、重复归属、同时调仓及恢复流程均有测试，策略无法覆盖账户上限。 |
+| 4 · 验证合并风险 | 在[固定预算和直接持仓检查](../tests/test_layered.py)之上，加入 ETF 穿透、模拟账户持续复核与动态预算研究 | 对齐穿透覆盖率和账本，验证未成交、重复归属及恢复流程。与固定预算对比后再评估动态预算。 |
 
 已有研究说明了第一步的必要性。[公开 A 股校准记录](PUBLIC_A_SHARE_VALIDATION.md)中，增强模型的平均留出期 QLIKE 较低，但完整留出日期只有 79 个，少于预设的 80 个，行业波动率偏差也超过容忍范围。因此该次研究保留了原默认模型。
 

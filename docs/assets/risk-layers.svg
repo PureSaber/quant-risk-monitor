@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 504 276" width="504pt" height="276pt" role="img" aria-labelledby="title description" font-family="Arimo, Arial, 'Source Han Sans CN', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" fill="#12263d">
 <title id="title">四层风控架构</title>
-<desc id="description">L1 通用风险模型和 L2 市场规则共同支持 L3 策略风控。策略上报持仓和目标，L4 全局风控约束全部策略。跨策略风险预算分配仍在规划中。</desc>
+<desc id="description">L1 通用风险模型和 L2 市场规则共同支持 L3 策略风控。策略上报持仓和目标，L4 全局风控约束全部策略。账户按固定份额分配情景损失预算。</desc>
 <defs><marker id="arrow" markerWidth="5" markerHeight="5" refX="4.7" refY="2.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L5 2.5 0 5Z" fill="#425b73"/></marker></defs>
 <rect width="504" height="276" fill="white"/>
 <g id="c:global" data-kind="container">
@@ -21,10 +21,10 @@
 <text x="223.33333333333334" y="59" font-size="8.5" fill="#3b526a" text-anchor="start">总杠杆与保证金</text>
 </g>
 <g id="n:budget" data-kind="node">
-<rect x="335.6666666666667" y="30" width="155.33333333333334" height="39" rx="3.5" fill="white" stroke="#254e9b" stroke-width="0.65" stroke-dasharray="3 2"/>
+<rect x="335.6666666666667" y="30" width="155.33333333333334" height="39" rx="3.5" fill="white" stroke="#aec8ef" stroke-width="0.65"/>
 <g transform="translate(352.6666666666667 38.5) scale(.92)" fill="none" stroke="#254e9b" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3a9.3 9.3 0 1 0 11 11H10Z" fill="#edf4ff"/><path d="M13 1.5a10 10 0 0 1 9.5 9.5H13Z" fill="#254e9b"/><path d="M10 14 4.5 19.5"/></g>
-<text x="384.6666666666667" y="45.8" font-size="9.5" fill="#132c44" text-anchor="start" font-weight="bold">风险预算 · 规划</text>
-<text x="384.6666666666667" y="59" font-size="8.5" fill="#3b526a" text-anchor="start">跨策略分配额度</text>
+<text x="384.6666666666667" y="45.8" font-size="9.5" fill="#132c44" text-anchor="start" font-weight="bold">情景损失预算</text>
+<text x="384.6666666666667" y="59" font-size="8.5" fill="#3b526a" text-anchor="start">按固定份额分配</text>
 </g>
 <g id="c:strategy" data-kind="container">
 <rect x="5" y="102" width="494" height="72" rx="6" fill="#f3efff" stroke="#c7b9e9" stroke-width="0.65"/>
