@@ -7,6 +7,7 @@ from decimal import Decimal
 from itertools import pairwise
 from statistics import stdev
 
+import numpy as np
 import pandas as pd
 from quant_data_kit.financial.holdings import COLUMNS, look_through
 
@@ -14,9 +15,21 @@ from quant_risk_monitor.decision import _decimal
 from quant_risk_monitor.factor_model import _timestamp
 
 
-def allocate_budget(base, history, as_of, *, window, volatility_floor):
-    """Tilt base shares by inverse trailing volatility on a common valuation calendar."""
+def allocate_budget(
+    base,
+    history,
+    as_of,
+    *,
+    window,
+    volatility_floor,
+    method="inverse_volatility",
+    nav_weights=None,
+    shrinkage=0.2,
+):
+    """Tilt loss budgets by inverse standalone or marginal volatility at the close."""
     floor = _decimal(volatility_floor, "volatility_floor")
+    if method not in {"inverse_volatility", "covariance"} or not 0 <= shrinkage <= 1:
+        raise ValueError("unknown allocation method or invalid shrinkage")
     if type(window) is not int or window < 2 or floor <= 0:
         raise ValueError("window >= 2 and positive volatility_floor required")
     rows = []
@@ -33,16 +46,42 @@ def allocate_budget(base, history, as_of, *, window, volatility_floor):
     if len(rows) < window + 1:
         return base, info
     vols = {}
+    returns = {}
     scores = {}
     for name, share in base.items():
         nav = [_decimal(values[name], name) for _, values in rows]
         if min(nav) <= 0:
             raise ValueError("positive NAV required")
-        sigma = stdev(b / a - 1 for a, b in pairwise(nav))
+        changes = [b / a - 1 for a, b in pairwise(nav)]
+        returns[name] = list(map(float, changes))
+        sigma = stdev(changes)
         vols[name] = float(sigma)
         scores[name] = share / max(sigma, floor)
+    if method == "covariance":
+        # Shrink the sample covariance toward its diagonal, then floor individual variances.
+        frame = pd.DataFrame(returns)
+        cov = frame.cov().to_numpy(copy=True)
+        cov *= 1 - shrinkage
+        np.fill_diagonal(cov, [max(s, float(floor)) ** 2 for s in vols.values()])
+        capital = np.array([float(nav_weights[k]) for k in base])
+        marginal = cov @ capital
+        sigma = float(np.sqrt(max(capital @ marginal, 0)))
+        marginal = marginal / sigma if sigma else np.zeros_like(capital)
+        contribution = capital * marginal
+        # Inverse marginal volatility tilt. Never create negative loss limits for hedges.
+        scores = {
+            name: share / max(floor, Decimal(str(float(m))))
+            for (name, share), m in zip(base.items(), marginal, strict=True)
+        }
+        info.update(
+            portfolio_volatility=sigma,
+            shrinkage=shrinkage,
+            marginal_volatility=dict(zip(base, marginal.tolist(), strict=True)),
+            risk_contribution=dict(zip(base, contribution.tolist(), strict=True)),
+            correlation=frame.corr().fillna(0).to_dict(),
+        )
     total = sum(scores.values())
-    info.update(method="inverse_volatility", volatility=vols, through=rows[-1][0].isoformat())
+    info.update(method=method, volatility=vols, through=rows[-1][0].isoformat())
     return {name: score / total for name, score in scores.items()}, info
 
 
