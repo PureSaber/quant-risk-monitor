@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import tempfile
 import time
 from pathlib import Path
 
@@ -101,8 +103,13 @@ def _run_advanced_checks(config_path: Path, cfg: dict) -> CheckResult:
             dtype={"symbol": "string"},
             keep_default_na=False,
         )
+        if positions.empty:
+            raise ValueError("advanced.positions has no rows; use explicit zero weights for cash")
         if "date" in positions.columns:
-            positions = positions[positions["date"] == positions["date"].max()]
+            dates = pd.to_datetime(positions["date"], errors="raise")
+            if dates.isna().any():
+                raise ValueError("missing position date")
+            positions = positions.loc[dates == dates.max()]
         required_columns = {"symbol", "weight"}
         missing_columns = sorted(required_columns.difference(positions.columns))
         invalid_reason = None
@@ -142,6 +149,8 @@ def _run_advanced_checks(config_path: Path, cfg: dict) -> CheckResult:
         scenarios = pd.read_csv(
             _resolve_config_path(config_path, str(scenarios_cfg["path"])), index_col=0
         )
+        if scenarios.empty:
+            raise ValueError("advanced.scenarios has no rows")
         stressed = stress_test(weights, scenarios)
         metrics["stress"] = stressed.to_dict(orient="index")
         limit = (cfg.get("rules") or {}).get("stress_loss_limit")
@@ -287,11 +296,72 @@ def _resolve_config_path(config_path: Path, raw: str) -> Path:
     return (config_dir / path).resolve()
 
 
+_SOURCES = {
+    "max_drawdown": "nav",
+    "daily_loss": "nav",
+    "single_name_weight": "holdings",
+    "var_limit": "returns",
+    "cvar_limit": "returns",
+    "parametric_var_limit": "returns",
+    "parametric_cvar_limit": "returns",
+    "stress_loss_limit": "scenarios",
+    "max_days_to_exit": "liquidity",
+}
+
+
+def _check_plan(cfg: dict) -> tuple[list[str], dict[str, str]]:
+    if not isinstance(cfg, dict) or set(cfg) - {"rules", "nav", "holdings", "advanced"}:
+        raise ValueError("Expected nav, holdings, advanced or rules in risk config")
+    rules, advanced = cfg.get("rules", {}), cfg.get("advanced", {})
+    if not isinstance(rules, dict) or not isinstance(advanced, dict):
+        raise TypeError("rules and advanced must be mappings")
+    if set(advanced) - {
+        "positions",
+        "returns",
+        "scenarios",
+        "liquidity",
+        "asset_returns",
+        "factor_exposures",
+    }:
+        raise ValueError("Unknown advanced risk input")
+    for name, limit in rules.items():
+        if name not in _SOURCES:
+            raise ValueError(f"Unknown risk rule {name!r}")
+        if isinstance(limit, bool) or not np.isfinite(float(limit)) or float(limit) < 0:
+            raise ValueError(f"Invalid risk limit for {name}")
+    sources = {k: cfg[k] for k in ("nav", "holdings") if k in cfg}
+    sources.update(advanced)
+    for name, section in sources.items():
+        if (
+            not isinstance(section, dict)
+            or not isinstance(section.get("path"), str)
+            or not section["path"].strip()
+        ):
+            raise ValueError(f"Missing {name}.path")
+    if cfg.get("nav", {}).get("source", "equity") not in ("equity", "spread"):
+        raise ValueError("Unknown nav.source")
+    if set(advanced) - {"returns", "positions"} and "positions" not in advanced:
+        raise ValueError("Portfolio checks require advanced.positions")
+    checks = [k for k in rules if _SOURCES[k] in sources]
+    if "nav" in sources and not ({"max_drawdown", "daily_loss"} & set(checks)):
+        raise ValueError("NAV provided without a drawdown or daily loss rule")
+    skipped = {k: f"missing {_SOURCES[k]} input" for k in rules if k not in checks}
+    if "holdings" in sources and "single_name_weight" not in checks:
+        checks.append("single_name_weight")
+    checks.extend(k for k in advanced if k != "positions")
+    # Historical configs share basic rules between NAV-only and holdings-only jobs.
+    # Expose missing families explicitly. Advanced limits always need their data.
+    if any(_SOURCES[k] not in ("nav", "holdings") for k in skipped):
+        raise ValueError(f"Missing required inputs: {skipped}")
+    return checks, skipped
+
+
 def run_check(config_path: Path) -> CheckResult:
     config_path = config_path.resolve()
     with config_path.open(encoding="utf-8") as f:
         cfg = yaml.safe_load(f) or {}
 
+    checks, skipped = _check_plan(cfg)
     results: list[CheckResult] = []
     nav_cfg = cfg.get("nav") or {}
     if nav_cfg.get("path"):
@@ -315,7 +385,26 @@ def run_check(config_path: Path) -> CheckResult:
         results.append(CheckResult(alerts=alerts))
 
     results.append(_run_advanced_checks(config_path, cfg))
-    return _merge_results(*results)
+    result = _merge_results(*results)
+    if not checks and not result.has_critical:
+        raise ValueError(f"No risk checks could run. Check rules and input paths. {skipped}")
+    unavailable = any(a.rule_id.endswith("_not_evaluable") for a in result.alerts)
+    result.metrics.update(
+        {
+            "evaluation_status": "unavailable"
+            if unavailable
+            else "partial"
+            if skipped
+            else "complete",
+            "requested": [*checks, *skipped],
+            "attempted": checks,
+            "unavailable": [
+                a.rule_id for a in result.alerts if a.rule_id.endswith("_not_evaluable")
+            ],
+            "skipped": skipped,
+        }
+    )
+    return result
 
 
 def _read_layered_input(path: str) -> tuple[dict, str]:
@@ -371,6 +460,11 @@ def main(argv: list[str] | None = None) -> None:
     check = sub.add_parser("check", help="Run risk checks")
     check.add_argument("--config", required=True)
     check.add_argument("--out", required=True)
+    check.add_argument(
+        "--require-complete",
+        action="store_true",
+        help="Reject missing rule inputs even in a shared partial profile",
+    )
     layered = sub.add_parser("check-layered", help="Review strategy targets against account limits")
     layered.add_argument("--policy", required=True, help="Account policy JSON")
     layered.add_argument("--input", required=True, help="Market and strategy snapshot JSON")
@@ -504,9 +598,36 @@ def main(argv: list[str] | None = None) -> None:
     while True:
         try:
             result = _review_once(args)
+            if (
+                args.command == "check"
+                and args.require_complete
+                and result.metrics.get("evaluation_status") == "partial"
+            ):
+                result.metrics["evaluation_status"] = "unavailable"
+                result.alerts.append(
+                    Alert(
+                        rule_id="incomplete_check",
+                        severity=Severity.CRITICAL,
+                        message="部分规则缺少输入，无法完成全部风控检查。",
+                        details=result.metrics["skipped"],
+                    )
+                )
             serialized = json.dumps(result.to_dict(), indent=2, allow_nan=False)
-            code = int(result.has_critical)
-        except (ValueError, TypeError, KeyError, OSError, ValidationError) as exc:
+            code = (
+                2
+                if args.command == "check"
+                and result.metrics.get("evaluation_status") == "unavailable"
+                else int(result.has_critical)
+            )
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            OSError,
+            OverflowError,
+            yaml.YAMLError,
+            ValidationError,
+        ) as exc:
             code = 2
             result = CheckResult(
                 alerts=[
@@ -523,12 +644,18 @@ def main(argv: list[str] | None = None) -> None:
                 result.metrics["paper"] = {"action": "pause"}
             serialized = json.dumps(result.to_dict(), indent=2, allow_nan=False)
         if previous != serialized:
-            if args.command == "monitor-paper":
-                temp = out_path.with_name(out_path.name + ".tmp")
-                temp.write_text(serialized, encoding="utf-8")
-                temp.replace(out_path)
-            else:
-                out_path.write_text(serialized, encoding="utf-8")
+            with tempfile.NamedTemporaryFile(dir=out_path.parent, delete=False) as handle:
+                staging = Path(handle.name)
+            try:
+                staging.write_text(serialized, encoding="utf-8")
+                os.replace(staging, out_path)
+            finally:
+                staging.unlink(missing_ok=True)
+            if args.command == "check":
+                if code == 2:
+                    print("风控未完成，请查看报告中的输入错误。")
+                elif result.metrics.get("evaluation_status") == "partial":
+                    print(f"部分检查未执行，缺少输入。{result.metrics['skipped']}")
             print(
                 f"wrote {out_path} alerts={len(result.alerts)} critical={result.has_critical}",
                 flush=True,
