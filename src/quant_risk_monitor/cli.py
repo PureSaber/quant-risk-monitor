@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import yaml
+from quant_data_kit.exceptions import ValidationError
 
 from quant_risk_monitor.analytics import (
     factor_exposure_coverage,
@@ -315,6 +317,17 @@ def run_check(config_path: Path) -> CheckResult:
     return _merge_results(*results)
 
 
+def _read_layered_input(path: str) -> tuple[dict, str]:
+    def unique(pairs):
+        data = dict(pairs)
+        if len(data) != len(pairs):
+            raise ValueError(f"duplicate JSON key in {path}")
+        return data
+
+    raw = Path(path).read_bytes()
+    return json.loads(raw, object_pairs_hook=unique), hashlib.sha256(raw).hexdigest()
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Check portfolio risk rules")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -339,6 +352,10 @@ def main(argv: list[str] | None = None) -> None:
     check = sub.add_parser("check", help="Run risk checks")
     check.add_argument("--config", required=True)
     check.add_argument("--out", required=True)
+    layered = sub.add_parser("check-layered", help="Review strategy targets against account limits")
+    layered.add_argument("--policy", required=True, help="Account policy JSON")
+    layered.add_argument("--input", required=True, help="Market and strategy snapshot JSON")
+    layered.add_argument("--out", required=True)
     calibration = sub.add_parser("validate-forecasts", help="Evaluate causal factor-risk forecasts")
     calibration.add_argument("--input", required=True)
     calibration.add_argument("--out", required=True)
@@ -427,7 +444,7 @@ def main(argv: list[str] | None = None) -> None:
         )
         return
 
-    if args.command != "check":
+    if args.command not in {"check", "check-layered"}:
         from quant_risk_monitor.risk_validation import (
             readable_risk_forecast_summary,
             run_risk_validation,
@@ -456,9 +473,17 @@ def main(argv: list[str] | None = None) -> None:
 
     invalid_input = False
     try:
-        result = run_check(Path(args.config))
+        if args.command == "check-layered":
+            from quant_risk_monitor.layered import check_layered_portfolio
+
+            policy, policy_hash = _read_layered_input(args.policy)
+            snapshot, snapshot_hash = _read_layered_input(args.input)
+            result = check_layered_portfolio(policy=policy, snapshot=snapshot)
+            result.metrics["input_sha256"] = {"policy": policy_hash, "snapshot": snapshot_hash}
+        else:
+            result = run_check(Path(args.config))
         serialized = json.dumps(result.to_dict(), indent=2, allow_nan=False)
-    except (ValueError, TypeError, KeyError, OSError) as exc:
+    except (ValueError, TypeError, KeyError, OSError, ValidationError) as exc:
         invalid_input = True
         result = CheckResult(
             alerts=[

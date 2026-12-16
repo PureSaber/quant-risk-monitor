@@ -1,0 +1,27 @@
+{
+  "nav_weights": {
+    "index": 0.5,
+    "small": 0.5
+  },
+  "limits": {
+    "max_single_weight": 0.05,
+    "max_gross_weight": 1
+  },
+  "scenarios": {
+    "selloff": {
+      "A": -0.2,
+      "B": -0.1,
+      "C": -0.3
+    },
+    "rotation": {
+      "A": 0.1,
+      "B": -0.15,
+      "C": 0.15
+    }
+  },
+  "max_stress_loss": 0.04,
+  "budget_shares": {
+    "index": 0.4,
+    "small": 0.6
+  }
+}

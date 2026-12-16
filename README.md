@@ -7,12 +7,24 @@
 **模型共享，市场规则按市场维护，策略自己选择风险暴露，账户统一执行硬限额。**
 例如，指数增强关注相对基准的跟踪误差，小市值选股则可能有意保留小盘偏好。两者可以共用同一套风险模型。
 
-<img src="docs/assets/risk-layers.svg" width="100%" alt="L1 通用风险模型与 L2 市场规则共同支持 L3 策略风控。策略上报持仓与目标，L4 全局风控检查合并风险。跨策略风险预算分配仍在规划中。">
+<img src="docs/assets/risk-layers.svg" width="100%" alt="L1 通用风险模型与 L2 市场规则共同支持 L3 策略风控。L4 检查合并风险，按固定份额分配情景损失预算。">
 
 图中展示各层的职责。**L1** 提供计量工具，**L2** 由市场数据和执行模块提供规则，**L3** 的配置跟随策略仓库。
-**L4** 已支持持仓重叠分析和基于账户快照的限额检查，虚线框中的跨策略预算分配仍在规划中。
+**L4** 合并各策略的直接持仓，在账户净值口径下检查集中度和情景损失预算。
 
 [四层分工与建设路线](docs/RISK_ARCHITECTURE.md) · [A 股组合检查示例](docs/RISK_ARCHITECTURE.md#两只股票为何触发行业上限) · [查看原图](docs/assets/risk-layers.svg)
+
+### 一次检查多个策略
+
+按下方安装说明准备环境后，运行随仓的合成案例。
+
+```sh
+quant-risk check-layered --policy configs/layered_account.json --input examples/layered_snapshot.json --out state/layered.json
+```
+
+**预期退出码为 1**。两个策略各占一半资金，分别持有 8% 和 6% 的股票 A。各自都满足 10% 的单股上限，
+合并后却达到 7%，超过账户的 5% 上限。报告给出各策略的贡献、受交易限制后的权重和触发层级。
+[输入、预算计算和通过案例](docs/RISK_ARCHITECTURE.md#多策略联合检查)
 
 ## 先选要回答的问题
 
