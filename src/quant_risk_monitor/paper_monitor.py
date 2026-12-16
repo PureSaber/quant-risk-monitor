@@ -109,7 +109,12 @@ def monitor_paper_account(*, policy: dict, snapshot: dict, root: Path) -> CheckR
     fractions[max(fractions, key=fractions.get)] += 1 - sum(fractions.values())
     rules["nav_weights"] = fractions
     actual = dict(
-        snapshot, as_of=latest["as_of"], strategies=strategies, trading={}, nav_history=history
+        snapshot,
+        as_of=latest["as_of"],
+        strategies=strategies,
+        trading=snapshot.get("trading", {}),
+        account_nav=float(total),
+        nav_history=history,
     )
     result = check_layered_portfolio(policy=rules, snapshot=actual)
     status = _drawdown(history, settings["halt_drawdown"], settings["resume_drawdown"])
@@ -132,5 +137,17 @@ def monitor_paper_account(*, policy: dict, snapshot: dict, root: Path) -> CheckR
         "steps": len(history),
         "source_logs": sources,
         "action": "pause" if result.has_critical else "continue",
+        "sleeves": {
+            name: {
+                "nav": float(latest["nav"][name]),
+                "capital_share": float(fractions[name]),
+                "budget_share": metrics["budget_share"],
+                "budget_change": metrics["budget_share"] - float(rules["budget_shares"][name]),
+                "budget_amount": metrics["stress_budget"] * float(total),
+                "worst_loss": max(0, -min(metrics["account_scenario_contribution"].values()))
+                * float(total),
+            }
+            for name, metrics in result.metrics["strategies"].items()
+        },
     }
     return result

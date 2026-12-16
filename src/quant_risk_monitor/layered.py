@@ -19,6 +19,7 @@ from quant_risk_monitor.decision import (
 )
 from quant_risk_monitor.factor_model import _timestamp
 from quant_risk_monitor.models import Alert, CheckResult, Severity
+from quant_risk_monitor.response import exit_capacity
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,7 @@ class _Account:
     budget_shares: dict
     dynamic_budget: dict | None = None
     lookthrough: dict | None = None
+    liquidity: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -189,7 +191,7 @@ def check_layered_portfolio(*, policy: dict, snapshot: dict) -> CheckResult:
     allocation = {"method": "fixed"}
     if account.dynamic_budget is not None:
         shares, allocation = allocate_budget(
-            shares, snapshot["nav_history"], as_of, **account.dynamic_budget
+            shares, snapshot["nav_history"], as_of, nav_weights=nav, **account.dynamic_budget
         )
     funds = None
     if account.lookthrough is not None:
@@ -282,6 +284,16 @@ def check_layered_portfolio(*, policy: dict, snapshot: dict) -> CheckResult:
             "stress_limit": float(cap),
         },
     }
+    if account.liquidity:
+        capacity, warnings = exit_capacity(
+            projected_total,
+            snapshot["trading"],
+            snapshot["adv"],
+            nav=snapshot["account_nav"],
+            **account.liquidity,
+        )
+        result.metrics["account"]["exit_capacity"] = capacity
+        alerts.extend(warnings)
     if funds:
         result.metrics["fund_constituents"] = {
             fund: {k: float(v) for k, v in unit.items()} for fund, unit in funds.units.items()
