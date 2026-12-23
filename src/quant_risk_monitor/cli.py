@@ -653,9 +653,9 @@ def main(argv: list[str] | None = None) -> None:
                 staging.unlink(missing_ok=True)
             if args.command == "check":
                 if code == 2:
-                    print("风控未完成，请查看报告中的输入错误。")
+                    print("Risk check incomplete. See the report for input errors.")
                 elif result.metrics.get("evaluation_status") == "partial":
-                    print(f"部分检查未执行，缺少输入。{result.metrics['skipped']}")
+                    print(f"Missing inputs. Skipped checks: {result.metrics['skipped']!a}")
             print(
                 f"wrote {out_path} alerts={len(result.alerts)} critical={result.has_critical}",
                 flush=True,
