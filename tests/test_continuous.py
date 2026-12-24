@@ -153,6 +153,27 @@ def test_paper_revalues_actual_holdings_and_replays_without_writes(paper):
     assert all(p.read_bytes() == content for p, content in files.items())
 
 
+def test_account_covariance_and_capacity(paper):
+    policy = paper["policy"]
+    policy["dynamic_budget"]["method"] = "covariance"
+    policy["liquidity"] = {"participation": 0.1, "max_days": 2, "spread_bps": 10}
+    paper["snapshot"].update(adv={"ETF": 40, "A": 60}, trading={"ETF": "both", "A": "both"})
+    check = monitor_paper_account(**paper)
+    info = check.metrics["allocation"]
+    assert sum(info["risk_contribution"].values()) == pytest.approx(info["portfolio_volatility"])
+    assert info["correlation"]["small"]["index"] == pytest.approx(1)
+    sleeves = check.metrics["paper"]["sleeves"]
+    assert sum(s["budget_amount"] for s in sleeves.values()) == pytest.approx(0.12 * 199.83)
+    assert sleeves["index"]["budget_change"] > 0
+    capacity = check.metrics["account"]["exit_capacity"]
+    assert capacity["ETF"]["days"] == pytest.approx(4)
+    assert capacity["A"]["days"] == pytest.approx(1)
+    assert capacity["ETF"]["estimated_cost"] == pytest.approx(0.016)
+    assert "account.exit_capacity" in [a.rule_id for a in check.alerts]
+    paper["snapshot"]["trading"]["A"] = "buy"
+    assert monitor_paper_account(**paper).metrics["account"]["exit_capacity"]["A"]["days"] is None
+
+
 def test_paper_drawdown_persists_until_recovery(paper):
     root = paper["root"]
     paper["policy"]["limits"] = {}

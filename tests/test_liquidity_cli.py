@@ -74,7 +74,8 @@ def run_cli(tmp_path, *, market_value="100000", adv="10000", limit=2, mutation=N
 
 @pytest.mark.parametrize("field", ["market_value", "adv", "limit"])
 @pytest.mark.parametrize("value", ["", "nan", "inf", "-inf", "corrupt"])
-def test_nonfinite_liquidity_replaces_green_report(tmp_path, field, value):
+def test_nonfinite_liquidity_replaces_green_report(tmp_path, field, value, monkeypatch):
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
     proc, payload = run_cli(tmp_path, **{field: value})
     assert proc.returncode == 2, proc.stderr
     assert payload["has_critical"]
