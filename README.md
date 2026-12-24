@@ -40,6 +40,18 @@ quant-risk monitor-paper --policy state/paper-demo/policy.json --input state/pap
 在第二条命令末尾加 `--follow 10` 可每 10 秒重查一次，按 Ctrl+C 结束。只读监控输出暂停或继续信号，由调用方决定如何执行。
 [动态预算、ETF 披露和模拟账户接入](docs/CONTINUOUS_RISK.md)
 
+## 怎样确认这次风控真的执行了
+
+日常自动检查使用 `quant-risk check --config configs/default.yaml --out state/alerts.json --require-complete`。先看退出码和报告中的 `metrics.evaluation_status`，再看告警。
+
+| 看到的结果 | 下一步 |
+|---|---|
+| complete | 对照 requested 和 attempted，逐条检查告警。退出码 1 表示严重告警，退出码 0 仍可能有一般警告。 |
+| partial | 共用配置里部分基础规则缺少净值或持仓文件。查 skipped 补齐，或明确删去本次不执行的规则。严格模式将这种情况判为不可评估。 |
+| unavailable 或退出码 2 | 本次风控未完成。修正配置、数据和覆盖率后重跑。不能使用旧报告放行。 |
+
+持仓只有表头时无法判断账户是否空仓。全现金样例应显式给出持仓权重 0。配置解析失败会尝试原子替换旧报告。如果输出路径不可写，请以进程错误为准。
+
 ## 先选要回答的问题
 
 在仓库根目录按 [Existing analytics and CLI](#existing-analytics-and-cli) 安装锁定环境。
