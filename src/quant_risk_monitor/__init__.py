@@ -46,6 +46,7 @@ from quant_risk_monitor.factor_model import (
 from quant_risk_monitor.layered import check_layered_portfolio
 from quant_risk_monitor.lookthrough import evaluate_portfolio_overlap
 from quant_risk_monitor.paper_monitor import monitor_paper_account
+from quant_risk_monitor.response import advance_risk
 from quant_risk_monitor.risk_validation import (
     RiskForecastRequest,
     evaluate_risk_forecasts,
@@ -82,6 +83,7 @@ __all__ = [
     "StrategyExposureSnapshot",
     "StressScenario",
     "additional_market_descriptors",
+    "advance_risk",
     "annual_growth_descriptors",
     "build_exposure_snapshot",
     "check_decision_portfolio",
