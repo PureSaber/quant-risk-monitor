@@ -50,6 +50,8 @@ quant-risk monitor-paper --policy state/paper-demo/policy.json --input state/pap
 | partial | 共用配置里部分基础规则缺少净值或持仓文件。查 skipped 补齐，或明确删去本次不执行的规则。严格模式将这种情况判为不可评估。 |
 | unavailable 或退出码 2 | 本次风控未完成。修正配置、数据和覆盖率后重跑。不能使用旧报告放行。 |
 
+使用 `configs/paper_smoke.yaml` 检查模拟账户时，回撤和单日损失至少需要两个不同日期的净值。新账户仅有首日数据时会返回 `unavailable`（退出码 2）。收到下一期有效净值后再运行检查。
+
 持仓只有表头时无法判断账户是否空仓。全现金样例应显式给出持仓权重 0。配置解析失败会尝试原子替换旧报告。如果输出路径不可写，请以进程错误为准。
 
 ## 先选要回答的问题
@@ -102,10 +104,8 @@ backtesting, and paper trading. The package cannot send live orders:
 `CrossAssetRiskPolicy.sends_live_orders` is always `False`.
 
 Version `0.4.0` implements the `quant_execution.PortfolioRiskPolicy` protocol frozen in the
-Cross-Asset & Multi-Frequency v2 RFC. Current internal runtime dependencies use immutable commits:
-
-- `quant-data-kit` (`ba136c2fa2eea121bfb2ad7887b536c3952586f7`)
-- `quant-execution` (`21aace45d2dde6458db8fcda4829f252f8c640f1`)
+Cross-Asset & Multi-Frequency v2 RFC. The [project metadata](pyproject.toml) declares the
+data and execution dependencies. Install the revisions pinned in [requirements.lock](requirements.lock).
 
 ## Cross-asset policy
 
